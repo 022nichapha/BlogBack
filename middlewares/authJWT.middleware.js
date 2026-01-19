@@ -1,18 +1,16 @@
 const jwt = require("jsonwebtoken");
 require("dotenv").config();
+
 const secret = process.env.SECRET;
 
 const verifyToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
 
-  // ตรวจว่ามี Authorization header ไหม
   if (!authHeader) {
     return res.status(401).json({ message: "Token is missing" });
   }
 
-  // แยก Bearer token
   const token = authHeader.split(" ")[1];
-
   if (!token) {
     return res.status(401).json({ message: "Invalid token format" });
   }
@@ -28,4 +26,5 @@ const verifyToken = (req, res, next) => {
   });
 };
 
-module.exports = { verifyToken };
+// ✅ export เป็น function
+module.exports = verifyToken;

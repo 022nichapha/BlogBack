@@ -1,24 +1,29 @@
 const express = require("express");
 const router = express.Router();
 
-const { verifyToken } = require("../middlewares/authJWT.middleware");
+const verifyToken = require("../middlewares/authJWT.middleware");
+
 const {
-  getAllPosts,
-  getPostById,
-  getPostByAuthorId,
   createPost,
+  getPosts,
+  getById,
+  getByAuthorId,
   updatePost,
   deletePost,
 } = require("../controllers/post.controller");
 
-// 🔓 Public routes
-router.get("/", getAllPosts);
-router.get("/:id", getPostById);
-router.get("/author/:id", getPostByAuthorId);
+// ===== GET =====
+router.get("/", getPosts);
+router.get("/author/:id", getByAuthorId); // ✅ ต้องอยู่ก่อน
+router.get("/:id", getById);
 
-// 🔒 Protected routes (ต้องมี token)
+// ===== POST =====
 router.post("/", verifyToken, createPost);
+
+// ===== PUT =====
 router.put("/:id", verifyToken, updatePost);
+
+// ===== DELETE =====
 router.delete("/:id", verifyToken, deletePost);
 
 module.exports = router;

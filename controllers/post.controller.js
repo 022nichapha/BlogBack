@@ -1,19 +1,25 @@
 const PostModel = require("../models/Post");
 
-exports.createPost = async (req, res) => {
-  // console.log(req.file);
-  if (!req.file) {
-    return res.status(400).json({ message: "Image is required" });
-  }
-
-  const { title, summary, content } = req.body;
-  const authorId = req.authorId;
-  if (!title || !summary || !content) {
-    return res.status(400).send({
-      message: "Please provide all fields",
-    });
-  }
+// ================= CREATE POST =================
+const createPost = async (req, res) => {
   try {
+    const { title, summary, content } = req.body;
+    const authorId = req.authorId;
+
+    // ตรวจ body
+    if (!title || !summary || !content) {
+      return res.status(400).json({
+        message: "Please provide all fields",
+      });
+    }
+
+    // ตรวจไฟล์จาก multer
+    if (!req.file || !req.file.firebaseUrl) {
+      return res.status(400).json({
+        message: "Image is required",
+      });
+    }
+
     const postDoc = await PostModel.create({
       title,
       summary,
@@ -22,164 +28,119 @@ exports.createPost = async (req, res) => {
       supabaseURL: req.file.firebaseUrl,
       author: authorId,
     });
-    if (!postDoc) {
-      return res.status(500).send({
-        message: "Cannot create a new post",
-      });
-    }
-    res.send({ message: "Create a new post successfully", data: postDoc });
+
+    res.status(201).json({
+      message: "Create a new post successfully",
+      data: postDoc,
+    });
   } catch (error) {
-    res.status(500).send({
-      message:
-        error.message || "Some errors occurred while registering a new user",
+    res.status(500).json({
+      message: error.message || "Cannot create post",
     });
   }
 };
 
-exports.getPosts = async (req, res) => {
+// ================= GET ALL POSTS =================
+const getPosts = async (req, res) => {
   try {
     const posts = await PostModel.find()
       .populate("author", ["username"])
-      .sort({ createdAt: -1 })
-      .limit(20);
-    if (!posts) {
-      return res.status(404).send({
-        message: "Post not found",
-      });
-    }
-    res.send(posts);
+      .sort({ createdAt: -1 });
+
+    res.json(posts);
   } catch (error) {
-    res.status(500).send({
-      message:
-        error.message || "Some errors occurred while registering a new user",
+    res.status(500).json({
+      message: error.message || "Cannot get posts",
     });
   }
 };
 
-exports.getById = async (req, res) => {
-  const { id } = req.params;
-  if (!id) {
-    return res.status(400).send({
-      message: "Post Id is missing",
-    });
-  }
+// ================= GET POST BY ID =================
+const getById = async (req, res) => {
   try {
-    const post = await PostModel.findById(id).populate("author", ["username"]);
-    // .sort({ createdAt: -1 })
-    // .limit(20);
+    const post = await PostModel.findById(req.params.id)
+      .populate("author", ["username"]);
+
     if (!post) {
-      return res.status(404).send({
-        message: "Post not found",
-      });
+      return res.status(404).json({ message: "Post not found" });
     }
-    res.send(post);
+
+    res.json(post);
   } catch (error) {
-    res.status(500).send({
-      message:
-        error.message || "Some errors occurred while registering a new user",
+    res.status(500).json({
+      message: error.message || "Cannot get post",
     });
   }
 };
 
-exports.getByAuthorId = async (req, res) => {
-  const { id } = req.params;
-  if (!id) {
-    return res.status(400).send({
-      message: "Author id is missing",
-    });
-  }
+// ================= GET POSTS BY AUTHOR =================
+const getByAuthorId = async (req, res) => {
   try {
-    const posts = await PostModel.find({ author: id })
+    const posts = await PostModel.find({ author: req.params.id })
       .populate("author", ["username"])
-      .sort({ createdAt: -1 })
-      .limit(20);
-    if (!posts) {
-      return res.status(404).send({
-        message: "Post not found",
-      });
-    }
-    res.send(posts);
+      .sort({ createdAt: -1 });
+
+    res.json(posts);
   } catch (error) {
-    res.status(500).send({
-      message:
-        error.message || "Some errors occurred while registering a new user",
+    res.status(500).json({
+      message: error.message || "Cannot get posts by author",
     });
   }
 };
 
-exports.upDatePost = async (req, res) => {
-  const { id } = req.params;
-  const authorId = req.authorId;
-  if (!id) {
-    return res.status(400).send({
-      message: "Post Id is missing",
-    });
-  }
-  const { title, summary, content, cover } = req.body;
-  if (!title || !summary || !content || !cover) {
-    return res.status(400).send({
-      message: "Please provide all fields",
-    });
-  }
+// ================= UPDATE POST =================
+const updatePost = async (req, res) => {
   try {
-    const postDoc = await PostModel.findOne({ _id: id, author: authorId });
+    const post = await PostModel.findOne({
+      _id: req.params.id,
+      author: req.authorId,
+    });
 
-    if (!postDoc) {
-      return res.status(404).send({ message: "Post not found" });
-    }
-    if (postDoc.length === 0) {
-      return res.status(403).send({
-        message:
-          "Unauthorize to edit this post, because you are not the author of this post",
+    if (!post) {
+      return res.status(403).json({
+        message: "Unauthorized",
       });
-    } else {
-      // postDoc.title = title;
-      // postDoc.summary = summary;
-      // postDoc.content = content;
-      // postDoc.cover = cover;
-      // await postDoc.save();
-      const newPost = await PostModel.findOneAndUpdate(
-        { author: authorId, _id: id },
-        { title, summary, content, cover },
-        {
-          new: true,
-        }
-      );
-      if (!newPost) {
-        return res.status(500).send({ message: "Cannot update this post" });
-      }
-      res.send({ message: "Post updated successfully" });
     }
+
+    post.title = req.body.title;
+    post.summary = req.body.summary;
+    post.content = req.body.content;
+
+    await post.save();
+    res.json({ message: "Post updated successfully" });
   } catch (error) {
-    return res.status(500).send({
-      message:
-        error.message || "Some errors occurred while registering a new user",
+    res.status(500).json({
+      message: error.message || "Cannot update post",
     });
   }
 };
 
-exports.deletePost = async (req, res) => {
-  const { id } = req.params;
-  const authorId = req.authorId;
-
-  if (!id) {
-    return res.status(400).send({
-      message: "Post Id is missing",
-    });
-  }
+// ================= DELETE POST =================
+const deletePost = async (req, res) => {
   try {
-    const postDoc = await PostModel.findOneAndDelete({
-      author: authorId,
-      _id: id,
+    const post = await PostModel.findOneAndDelete({
+      _id: req.params.id,
+      author: req.authorId,
     });
-    if (!postDoc) {
-      return res.status(500).send({ message: "Cannot delete this post" });
+
+    if (!post) {
+      return res.status(404).json({ message: "Post not found" });
     }
-    res.send({ message: "Post deleted successfully" });
+
+    res.json({ message: "Post deleted successfully" });
   } catch (error) {
-    return res.status(500).send({
-      message:
-        error.message || "Some errors occurred while registering a new user",
+    res.status(500).json({
+      message: error.message || "Cannot delete post",
     });
   }
+};
+
+// ✅ สำคัญที่สุด (ห้ามลืม)
+module.exports = {
+  createPost,
+  getPosts,
+  getById,
+  getByAuthorId,
+  updatePost,
+  deletePost,
 };

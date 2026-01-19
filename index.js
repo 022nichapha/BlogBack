@@ -7,33 +7,44 @@ const userRouter = require("./routers/user.router");
 const postRouter = require("./routers/post.router");
 
 const app = express();
-const PORT = process.env.PORT;
-const BASE_URL = process.env.BASE_URL;
+
+// ✅ fallback กัน crash
+const PORT = process.env.PORT || 3000;
+const BASE_URL = process.env.BASE_URL || "*";
 const DB_URL = process.env.DB_URL;
 
-app.use(cors({ origin: BASE_URL, credentials: true }));
+// middleware
+app.use(
+  cors({
+    origin: BASE_URL,
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// test route
 app.get("/", (req, res) => {
   res.send("<h1>Welcome to SE NPRU Blog Restful API</h1>");
 });
 
+// mongodb
 if (!DB_URL) {
-  console.error("DB_URL is missing. Please set it in your .env file");
+  console.error("❌ DB_URL is missing in .env");
 } else {
   mongoose
     .connect(DB_URL)
-    .then(() => {
-      console.log("MongoDB connected successfully");
-    })
-    .catch((error) => {
-      console.error("MongoDB connection error:", error.message);
-    });
+    .then(() => console.log("✅ MongoDB connected"))
+    .catch((err) =>
+      console.error("❌ MongoDB connection error:", err.message)
+    );
 }
-//use Router
+
+// routes
 app.use("/api/v1/user", userRouter);
 app.use("/api/v1/post", postRouter);
+
+// start server
 app.listen(PORT, () => {
-  console.log("Server is running on http://localhost:" + PORT);
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
