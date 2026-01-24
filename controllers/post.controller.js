@@ -3,20 +3,25 @@ const PostModel = require("../models/Post");
 // ================= CREATE POST =================
 const createPost = async (req, res) => {
   try {
+    // ป้องกันการ crash ถ้า req.body ไม่ถูกส่งมา
+    if (!req.body) {
+      return res.status(400).json({ message: "ข้อมูลที่ส่งมาไม่ถูกต้อง" });
+    }
+
     const { title, summary, content } = req.body;
     const authorId = req.authorId;
 
-    // ตรวจ body
+    // 1. ตรวจสอบว่ากรอกข้อมูลตัวอักษรครบไหม
     if (!title || !summary || !content) {
       return res.status(400).json({
-        message: "Please provide all fields",
+        message: "กรุณากรอกข้อมูลให้ครบถ้วน (หัวข้อ, เรื่องย่อ, เนื้อหา)",
       });
     }
 
-    // ตรวจไฟล์จาก multer
+    // 2. ตรวจสอบไฟล์รูปภาพ (ต้องผ่าน middleware uploadToFirebase มาก่อน)
     if (!req.file || !req.file.firebaseUrl) {
       return res.status(400).json({
-        message: "Image is required",
+        message: "กรุณาอัปโหลดรูปภาพประกอบด้วยครับ",
       });
     }
 
@@ -25,17 +30,17 @@ const createPost = async (req, res) => {
       summary,
       content,
       cover: req.file.firebaseUrl,
-      supabaseURL: req.file.firebaseUrl,
+      supabaseURL: req.file.firebaseUrl, 
       author: authorId,
     });
 
     res.status(201).json({
-      message: "Create a new post successfully",
+      message: "สร้างโพสต์ใหม่สำเร็จแล้ว",
       data: postDoc,
     });
   } catch (error) {
     res.status(500).json({
-      message: error.message || "Cannot create post",
+      message: error.message || "ไม่สามารถสร้างโพสต์ได้ในขณะนี้",
     });
   }
 };
@@ -50,7 +55,7 @@ const getPosts = async (req, res) => {
     res.json(posts);
   } catch (error) {
     res.status(500).json({
-      message: error.message || "Cannot get posts",
+      message: error.message || "ไม่สามารถดึงข้อมูลโพสต์ได้",
     });
   }
 };
@@ -62,13 +67,13 @@ const getById = async (req, res) => {
       .populate("author", ["username"]);
 
     if (!post) {
-      return res.status(404).json({ message: "Post not found" });
+      return res.status(404).json({ message: "ไม่พบโพสต์ที่ต้องการ" });
     }
 
     res.json(post);
   } catch (error) {
     res.status(500).json({
-      message: error.message || "Cannot get post",
+      message: error.message || "เกิดข้อผิดพลาดในการดึงข้อมูลโพสต์",
     });
   }
 };
@@ -83,7 +88,7 @@ const getByAuthorId = async (req, res) => {
     res.json(posts);
   } catch (error) {
     res.status(500).json({
-      message: error.message || "Cannot get posts by author",
+      message: error.message || "ไม่สามารถดึงโพสต์ของผู้เขียนท่านนี้ได้",
     });
   }
 };
@@ -98,19 +103,26 @@ const updatePost = async (req, res) => {
 
     if (!post) {
       return res.status(403).json({
-        message: "Unauthorized",
+        message: "คุณไม่มีสิทธิ์แก้ไขโพสต์นี้ หรือไม่พบโพสต์",
       });
     }
 
-    post.title = req.body.title;
-    post.summary = req.body.summary;
-    post.content = req.body.content;
+    // อัปเดตเฉพาะที่มีการส่งมาใหม่ ถ้าไม่มีให้ใช้ค่าเดิม
+    post.title = req.body.title || post.title;
+    post.summary = req.body.summary || post.summary;
+    post.content = req.body.content || post.content;
+
+    // ตรวจสอบรูปภาพใหม่ (ถ้ามี)
+    if (req.file && req.file.firebaseUrl) {
+      post.cover = req.file.firebaseUrl;
+      post.supabaseURL = req.file.firebaseUrl;
+    }
 
     await post.save();
-    res.json({ message: "Post updated successfully" });
+    res.json({ message: "อัปเดตโพสต์สำเร็จ" });
   } catch (error) {
     res.status(500).json({
-      message: error.message || "Cannot update post",
+      message: error.message || "ไม่สามารถอัปเดตโพสต์ได้",
     });
   }
 };
@@ -118,24 +130,24 @@ const updatePost = async (req, res) => {
 // ================= DELETE POST =================
 const deletePost = async (req, res) => {
   try {
+    // ลบโดยตรวจสอบความเป็นเจ้าของโพสต์
     const post = await PostModel.findOneAndDelete({
       _id: req.params.id,
       author: req.authorId,
     });
 
     if (!post) {
-      return res.status(404).json({ message: "Post not found" });
+      return res.status(404).json({ message: "ไม่พบโพสต์ที่ต้องการลบ หรือคุณไม่มีสิทธิ์ลบ" });
     }
 
-    res.json({ message: "Post deleted successfully" });
+    res.json({ message: "ลบโพสต์สำเร็จ" });
   } catch (error) {
     res.status(500).json({
-      message: error.message || "Cannot delete post",
+      message: error.message || "ไม่สามารถลบโพสต์ได้",
     });
   }
 };
 
-// ✅ สำคัญที่สุด (ห้ามลืม)
 module.exports = {
   createPost,
   getPosts,

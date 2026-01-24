@@ -8,27 +8,27 @@ const postRouter = require("./routers/post.router");
 
 const app = express();
 
-// ✅ fallback กัน crash
+// ✅ ตั้งค่า fallback และตัวแปรสภาพแวดล้อม
 const PORT = process.env.PORT || 3000;
 const BASE_URL = process.env.BASE_URL || "*";
 const DB_URL = process.env.DB_URL;
 
-// middleware
+// ✅ Middleware พื้นฐาน
 app.use(
   cors({
     origin: BASE_URL,
     credentials: true,
   })
 );
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json()); // สำหรับอ่าน JSON body
+app.use(express.urlencoded({ extended: true })); // สำหรับอ่าน URL-encoded body
 
-// test route
+// ✅ Test route
 app.get("/", (req, res) => {
   res.send("<h1>Welcome to SE NPRU Blog Restful API</h1>");
 });
 
-// mongodb
+// ✅ เชื่อมต่อ MongoDB
 if (!DB_URL) {
   console.error("❌ DB_URL is missing in .env");
 } else {
@@ -40,11 +40,11 @@ if (!DB_URL) {
     );
 }
 
-// routes
+// ✅ Routes
 app.use("/api/v1/user", userRouter);
 app.use("/api/v1/post", postRouter);
 
-// start server
+// ✅ Start server
 app.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
